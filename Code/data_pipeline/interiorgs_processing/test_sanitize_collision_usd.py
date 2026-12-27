@@ -334,6 +334,19 @@ def test_v2_support_and_invalid_geometry():
         with np.errstate(invalid="ignore"):
             reasons = sanitizer._v2_reasons(mesh, points, sanitizer._geometry_metrics(mesh, points), Hits(0), 0.)
         assert expected in reasons
+
+    # Newer trimesh returns a zero-width 2D OBB instead of raising QhullError on collinear XY points.
+    import trimesh
+    orig_ob2d = trimesh.bounds.oriented_bounds_2D
+    try:
+        trimesh.bounds.oriented_bounds_2D = lambda _pts: (np.eye(3), np.array([1.0, 0.0]))
+        stage = Usd.Stage.CreateInMemory()
+        collinear = np.array([(0., 0., .001), (1., 0., .001), (1., 0., .015)])
+        mesh = add_mesh(stage, "/Candidate", collinear.tolist(), [(0, 1, 2)])
+        reasons = sanitizer._v2_reasons(mesh, collinear, sanitizer._geometry_metrics(mesh, collinear), Hits(0), 0.)
+        assert reasons == ["degenerate_xy_footprint"]
+    finally:
+        trimesh.bounds.oriented_bounds_2D = orig_ob2d
     print("PASS v2 exact area-weighted support boundary and invalid/degenerate geometry")
 
 

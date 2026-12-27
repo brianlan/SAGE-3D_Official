@@ -224,9 +224,11 @@ def _v2_reasons(mesh, points, metrics, support_index, ground_z):
         return ["invalid_or_nontriangular_geometry"]
     try:
         _, extents = trimesh.bounds.oriented_bounds_2D(points[:, :2])
-    except QhullError:
+    except (QhullError, ValueError):
         return ["degenerate_xy_footprint"]
     short_side = float(min(extents))
+    if not math.isfinite(short_side) or short_side <= _EPS:
+        return ["degenerate_xy_footprint"]
     metrics.update(_support_metrics(triangles, support_index, V2_THRESHOLDS["max_support_gap_m"]))
     metrics.update(short_xy_side_m=short_side,
                    thickness_over_short_side=float(metrics["thickness_m"] / short_side),
